@@ -2,6 +2,13 @@
 
 Version convention: below 1.0, an addition is a patch and a breaking change is a minor (npm reads `^0.1.0` as 0.1.x only).
 
+## 0.1.2 (2026-12-20)
+
+- **A grace period.** `graceDays: 1` on a `StreakSource` or a streak rule (and as the argument after
+  `freeSkipsPerWeek` on every counting function) holds one missed day open through the whole next
+  day: doing the thing that day keeps the streak. The missed day is stepped over, not counted, and
+  two in a row end the streak. Default 0, so every existing call site counts exactly as it did.
+
 ## 0.1.1 (2026-10-12)
 
 Three additions, all optional, so every existing call site counts exactly as it did.

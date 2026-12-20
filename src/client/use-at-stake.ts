@@ -8,7 +8,7 @@ import { msUntilMidnight } from '../zoned.js'
 // The data a result depends on, as a string, so a caller that builds its sources afresh on every
 // render does not recompute (and re-render) forever.
 const keyOf = (sources: StreakSource[], me: string, timeZone?: StreakZones) =>
-  JSON.stringify([me, timeZone ?? null, sources.map((s) => [s.id, s.label, s.href, s.actionLabel, s.mode, s.members, s.times, s.freeSkipsPerWeek ?? 0])])
+  JSON.stringify([me, timeZone ?? null, sources.map((s) => [s.id, s.label, s.href, s.actionLabel, s.mode, s.members, s.times, s.freeSkipsPerWeek ?? 0, s.graceDays ?? 0])])
 
 // The next moment a count would read a different day: the earliest midnight among the zones in
 // play, or the device's own when the app keeps no zone.

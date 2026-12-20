@@ -79,6 +79,11 @@ screen cannot disagree about it. A day is only forgiven once a later day is kept
 streak began are where it began, not skips. The same option is the last argument of `streakOf`,
 `streaksOf`, `zonedStreakOf` and `zonedStreaksOf`, and defaults to 0 everywhere.
 
+A streak may also keep a grace period: `graceDays: 1` holds one missed day open through the whole
+next day. Miss Saturday, do it on Sunday, and the streak goes on; Saturday itself is not counted.
+Two missed days in a row end it. It never spends the week's free skip. The option sits on the
+source, on both streak rules, and is the argument after `freeSkipsPerWeek` everywhere. Default 0.
+
 ## Which day it is
 
 A day is the local calendar day of `now`, on the device that runs it. Pass

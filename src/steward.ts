@@ -26,6 +26,11 @@ export interface StreakSource {
    * the band, the reminder and the tile's own screen cannot disagree about it. Default 0.
    */
   freeSkipsPerWeek?: 0 | 1
+  /**
+   * A grace period: one missed day is held open through the whole day after it, and doing the thing
+   * that day keeps the streak. Two missed days in a row end it. Default 0.
+   */
+  graceDays?: 0 | 1
 }
 
 export type WhoseMove = 'you' | 'them' | 'both'
@@ -60,7 +65,8 @@ export interface AtStakeOptions {
 function streaksFor(src: StreakSource, now: Date, timeZone?: StreakZones): Streaks {
   const rows: StreakRow[] = src.members.flatMap((m) => (src.times[m] ?? []).map((createdAt) => ({ by: m, createdAt })))
   const skips = src.freeSkipsPerWeek ?? 0
-  return timeZone ? zonedStreaksOf(rows, now, src.members, timeZone, skips) : streaksOf(rows, now, src.members, skips)
+  const grace = src.graceDays ?? 0
+  return timeZone ? zonedStreaksOf(rows, now, src.members, timeZone, skips, grace) : streaksOf(rows, now, src.members, skips, grace)
 }
 
 export function atStake(sources: StreakSource[], me: string, now: Date = new Date(), options: AtStakeOptions = {}): AtStakeResult {

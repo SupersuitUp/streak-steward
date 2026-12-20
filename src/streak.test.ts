@@ -194,3 +194,41 @@ describe('a group day in several zones', () => {
     expect(zonesOf(ZONES)).toEqual([EASTERN, CENTRAL])
   })
 })
+
+describe('the grace period', () => {
+  const day = (d: number, h = 12) => at(2026, 9, d, h)
+  const grace = (times: string[], skips: 0 | 1 = 0) => streakOf(times, NOW, skips, 1)
+  it('holds a streak through the day after a missed day, and says today is owed', () => {
+    expect(grace([day(25), day(24)])).toEqual({ count: 2, postedToday: false })
+  })
+  it('keeps the streak once the thing is done that next day, at any hour, without counting the missed day', () => {
+    expect(grace([day(27, 17), day(25), day(24)])).toEqual({ count: 3, postedToday: true })
+    expect(streakOf([day(27, 17), day(25), day(24)], NOW)).toEqual({ count: 1, postedToday: true })
+  })
+  it('ends after two missed days in a row, done today or not', () => {
+    expect(grace([day(24), day(23)])).toEqual({ count: 0, postedToday: false })
+    expect(grace([day(27), day(24), day(23)])).toEqual({ count: 1, postedToday: true })
+  })
+  it('never spends the free skip on a day it covers', () => {
+    const r = captureStreak(new Set(['2026-09-27', '2026-09-25']), '2026-09-27', '', 1, 1)
+    expect(r).toEqual({ count: 2, capturedToday: true, skipUsedThisWeek: false })
+  })
+  it('holds each person and the together streak in named zones', () => {
+    const now = new Date('2026-12-20T13:00:00Z')
+    const rows = ['17', '18'].flatMap((d) => [row('ana', `2026-12-${d}T20:00:00Z`), row('ben', `2026-12-${d}T20:00:00Z`)])
+    const saved = [...rows, row('ben', '2026-12-19T20:00:00Z'), row('ben', '2026-12-20T12:00:00Z')]
+    const open = zonedStreaksOf(saved, now, ['ana', 'ben'], 'America/Chicago', 0, 1)
+    expect(open.ana).toEqual({ count: 2, postedToday: false })
+    expect(open.together).toEqual({ count: 2, postedToday: false })
+    const after = zonedStreaksOf([...saved, row('ana', '2026-12-20T12:30:00Z')], now, ['ana', 'ben'], 'America/Chicago', 0, 1)
+    expect(after.ana).toEqual({ count: 3, postedToday: true })
+    expect(after.together).toEqual({ count: 3, postedToday: true })
+  })
+  it('holds a household streak when its rule says so', () => {
+    const rule = { kind: 'household', timeZone: 'UTC', since: '2026-09-01', freeSkipsPerWeek: 0 } as const
+    const rows = [row('ana', '2026-09-25T12:00:00Z')]
+    const now = new Date('2026-09-27T12:00:00Z')
+    expect(householdStreakOf(rows, now, rule).count).toBe(0)
+    expect(householdStreakOf(rows, now, { ...rule, graceDays: 1 }).count).toBe(1)
+  })
+})
