@@ -2,6 +2,12 @@
 
 Version convention: below 1.0, an addition is a patch and a breaking change is a minor (npm reads `^0.1.0` as 0.1.x only).
 
+## 0.1.3 (2026-12-22)
+
+- **"Ends at midnight" is said only when it is true.** A streak whose grace day or free skip still
+  covers a missed day carries `openTomorrow: true`, and the band and the reminder say it can be kept
+  today or tomorrow (SupersuitUp/cowitness#19). With neither rule on, every word is as it was.
+
 ## 0.1.2 (2026-12-20)
 
 - **A grace period.** `graceDays: 1` on a `StreakSource` or a streak rule (and as the argument after

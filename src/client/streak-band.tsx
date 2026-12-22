@@ -13,8 +13,11 @@ export const DEFAULT_BAND_THEME: StreakBandTheme = {
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
-export function bandHeading(n: number): string {
-  return n === 1 ? '1 streak ends at midnight' : `${n} streaks end at midnight`
+/** `ending` streaks end at midnight; `open` ones have a grace day or a free skip left, so tomorrow still saves them. */
+export function bandHeading(ending: number, open = 0): string {
+  if (!ending && open) return `${open} ${open === 1 ? 'streak' : 'streaks'} to keep today or tomorrow`
+  const end = ending === 1 ? '1 streak ends at midnight' : `${ending} streaks end at midnight`
+  return open ? `${end}, ${open} can wait until tomorrow` : end
 }
 
 export function safeLine(n: number): string {
@@ -49,7 +52,7 @@ export function StreakBand({ result, theme, names = {} }: {
   }
   return (
     <section role="status" aria-label="Streaks" style={box}>
-      <p style={{ margin: 0, fontFamily: t.serif, fontSize: 16, fontWeight: 500 }}>{bandHeading(result.rows.length)}</p>
+      <p style={{ margin: 0, fontFamily: t.serif, fontSize: 16, fontWeight: 500 }}>{bandHeading(result.rows.filter((r) => !r.openTomorrow).length, result.rows.filter((r) => r.openTomorrow).length)}</p>
       <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
         {result.rows.map((r) => (
           <li key={r.id} style={{ padding: '6px 0', borderTop: `1px solid ${t.hairline}`, fontSize: 14 }}>

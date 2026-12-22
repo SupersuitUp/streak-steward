@@ -2,7 +2,7 @@
 // whose move it is, and whether a reminder is due. Pure. With no time zone a day is the phone's own
 // day, exactly as streakOf counts it. An app whose streaks are kept in one zone passes that zone,
 // on the phone as well as on the server, so the two can never break a streak the other believes in.
-import { streaksOf, zonedStreaksOf, type StreakRow, type Streaks, type StreakZones } from './streak.js'
+import { streaksOf, zonedStreaksOf, zonesOf, type StreakRow, type Streaks, type StreakZones } from './streak.js'
 import { minutesOf, zoned } from './zoned.js'
 
 /** One streak an app tracks, declared by the tile that owns it. */
@@ -35,13 +35,15 @@ export interface StreakSource {
 
 export type WhoseMove = 'you' | 'them' | 'both'
 
-/** A streak that ends at midnight unless someone acts today. */
+/** A streak nobody has kept yet today. It ends at midnight unless `openTomorrow` is set. */
 export interface AtStake {
   id: string; label: string; href: string; actionLabel: string
   count: number
   whoseMove: WhoseMove
   /** The other members who have not done it today, in the source's member order. */
   waitingOn: string[]
+  /** Present when missing today does not end it: a grace day or a free skip holds it open through tomorrow. */
+  openTomorrow?: true
   waitingLabel?: (otherName: string) => string
 }
 
@@ -69,6 +71,13 @@ function streaksFor(src: StreakSource, now: Date, timeZone?: StreakZones): Strea
   return timeZone ? zonedStreaksOf(rows, now, src.members, timeZone, skips, grace) : streaksOf(rows, now, src.members, skips, grace)
 }
 
+// An instant inside the next day, whatever the clock does tonight: from the afternoon 22 hours on, from the morning 26,
+// so a day of 23 or 25 hours can be neither missed nor skipped over.
+function tomorrowOf(now: Date, timeZone?: StreakZones): Date {
+  const hour = timeZone ? minutesOf(zoned(now, zonesOf(timeZone)[0]).hhmm) / 60 : now.getHours()
+  return new Date(now.getTime() + (hour >= 12 ? 22 : 26) * 3_600_000)
+}
+
 export function atStake(sources: StreakSource[], me: string, now: Date = new Date(), options: AtStakeOptions = {}): AtStakeResult {
   const rows: AtStake[] = []
   let safe = 0
@@ -82,6 +91,8 @@ export function atStake(sources: StreakSource[], me: string, now: Date = new Dat
     if (streak.count === 0) continue
     total++
     if (streak.postedToday) { safe++; continue }
+    const next = streaksFor(src, tomorrowOf(now, options.timeZone), options.timeZone)
+    const openTomorrow = (src.mode === 'each' ? next[me] : next.together).count > 0
     let whoseMove: WhoseMove = 'you'
     let waitingOn: string[] = []
     if (src.mode === 'together') {
@@ -92,6 +103,7 @@ export function atStake(sources: StreakSource[], me: string, now: Date = new Dat
     rows.push({
       id: src.id, label: src.label, href: src.href, actionLabel: src.actionLabel,
       count: streak.count, whoseMove, waitingOn,
+      ...(openTomorrow ? { openTomorrow: true as const } : {}),
       ...(src.waitingLabel ? { waitingLabel: src.waitingLabel } : {}),
     })
   }
@@ -137,10 +149,21 @@ export function reminderDue(input: ReminderInput): { due: boolean; text?: string
   if (!HHMM.test(localTime) || !HHMM.test(remindAt)) return { due: false }
   if (minutesOf(localTime) < minutesOf(remindAt)) return { due: false }
   if (lastRemindedDay === today) return { due: false }
-  if (mine.length === 1) {
-    const r = mine[0]
-    return { due: true, text: `Your ${r.count} day ${r.label} streak ends at midnight. ${sentence(r.actionLabel)}` }
+  // Only a streak that missing today really ends is said to end at midnight.
+  const named = (rs: AtStake[]) => listOf(rs.map((r) => `${r.label} (${days(r.count)})`))
+  const ending = mine.filter((r) => !r.openTomorrow)
+  const open = mine.filter((r) => r.openTomorrow)
+  if (!ending.length) {
+    const r = open[0]
+    return {
+      due: true,
+      text: open.length === 1
+        ? `Keep your ${r.count} day ${r.label} streak today or tomorrow. ${sentence(r.actionLabel)}`
+        : `${open.length} streaks to keep today or tomorrow: ${named(open)}.`,
+    }
   }
-  const list = listOf(mine.map((r) => `${r.label} (${days(r.count)})`))
-  return { due: true, text: `${mine.length} streaks end at midnight: ${list}.` }
+  const first = ending.length === 1
+    ? `Your ${ending[0].count} day ${ending[0].label} streak ends at midnight. ${sentence(ending[0].actionLabel)}`
+    : `${ending.length} streaks end at midnight: ${named(ending)}.`
+  return { due: true, text: open.length ? `${first} You can still save tomorrow: ${named(open)}.` : first }
 }

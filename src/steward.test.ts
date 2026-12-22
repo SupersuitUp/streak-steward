@@ -218,3 +218,34 @@ describe('a streak that declares a free skip a week', () => {
     expect(r.rows[0]).toMatchObject({ count: 2 })
   })
 })
+
+// SupersuitUp/cowitness#19: since the grace period, the words still said "ends at midnight" on a day the grace day covers.
+describe('a streak its grace day still covers', () => {
+  const kept = each({ graceDays: 1, times: { ana: [at(26), at(25)] } })
+  const lastChance = each({ id: 'verses', label: 'Verses', graceDays: 1, times: { ana: [at(25), at(24), at(23)] } })
+
+  it('is marked open tomorrow on its first missed day, and not on the grace day itself', () => {
+    expect(atStake([kept], 'ana', NOW).rows[0]).toMatchObject({ count: 2, openTomorrow: true })
+    expect(atStake([lastChance], 'ana', NOW).rows[0]).not.toHaveProperty('openTomorrow')
+    expect(atStake([{ ...kept, graceDays: 0 }], 'ana', NOW).rows[0]).not.toHaveProperty('openTomorrow')
+  })
+
+  it('reads tomorrow right at both ends of a day, in a named zone, across both clock changes', () => {
+    // New York: clocks back on 1 November 2026, forward on 14 March 2027.
+    const zone = { timeZone: 'America/New_York' }
+    const src = (day: string) => each({ graceDays: 1, times: { ana: [`${day}T17:00:00Z`] } })
+    for (const [did, now] of [['2026-10-31', '2026-11-01T04:30:00Z'], ['2026-10-31', '2026-11-02T04:30:00Z'], ['2027-03-12', '2027-03-13T05:30:00Z'], ['2027-03-12', '2027-03-14T04:30:00Z']])
+      expect(atStake([src(did)], 'ana', new Date(now), zone).rows[0], now).toMatchObject({ openTomorrow: true })
+    for (const [did, now] of [['2026-10-30', '2026-11-01T04:30:00Z'], ['2026-10-30', '2026-11-02T04:30:00Z'], ['2027-03-12', '2027-03-15T03:30:00Z']])
+      expect(atStake([src(did)], 'ana', new Date(now), zone).rows[0], now).not.toHaveProperty('openTomorrow')
+  })
+
+  it('the reminder says it can be saved tomorrow, and keeps midnight for the one that really ends', () => {
+    const base = { localTime: '20:05', remindAt: '20:00', today: '2026-09-27' }
+    expect(reminderDue({ ...base, rows: atStake([kept], 'ana', NOW).rows }).text).toBe('Keep your 2 day Snaps streak today or tomorrow. Share a snap.')
+    expect(reminderDue({ ...base, rows: atStake([kept, lastChance], 'ana', NOW).rows }).text)
+      .toBe('Your 3 day Verses streak ends at midnight. Share a snap. You can still save tomorrow: Snaps (2 days).')
+    const second = { ...kept, id: 'b', label: 'Walks' }
+    expect(reminderDue({ ...base, rows: atStake([kept, second], 'ana', NOW).rows }).text).toBe('2 streaks to keep today or tomorrow: Snaps (2 days) and Walks (2 days).')
+  })
+})

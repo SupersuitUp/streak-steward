@@ -146,6 +146,7 @@ import { reminderDue } from '@supersuit/streak-steward'
 reminderDue({ rows, localTime: '20:05', remindAt: '20:00', lastRemindedDay: '2031-05-04', today: '2031-05-05' })
 // { due: true, text: 'Your 12 day Snaps streak ends at midnight. Share a snap.' }
 // several: '3 streaks end at midnight: Snaps (12 days), Daily question (5 days) and Verses (2 days).'
+// a grace day or free skip left: 'Keep your 12 day Snaps streak today or tomorrow. Share a snap.'
 ```
 
 On a server, `reminderFor` does the whole thing for one person in their own time zone:

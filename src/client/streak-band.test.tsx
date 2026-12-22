@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
-import { StreakBand } from './streak-band.js'
+import { StreakBand, bandHeading } from './streak-band.js'
 import { useAtStake } from './use-at-stake.js'
 import type { AtStake, AtStakeResult, StreakSource } from '../steward.js'
 
@@ -141,5 +141,21 @@ describe('useAtStake in a named zone', () => {
     act(() => { vi.advanceTimersToNextTimer() })
     expect(new Date().toISOString()).toBe('2026-10-12T11:00:01.000Z')
     expect(screen.getByRole('status')).toHaveTextContent('1 streak ends at midnight')
+  })
+})
+
+// SupersuitUp/cowitness#19
+describe('bandHeading', () => {
+  it('says midnight only for a streak that really ends then', () => {
+    expect(bandHeading(1)).toBe('1 streak ends at midnight')
+    expect(bandHeading(0, 1)).toBe('1 streak to keep today or tomorrow')
+    expect(bandHeading(0, 2)).toBe('2 streaks to keep today or tomorrow')
+    expect(bandHeading(1, 2)).toBe('1 streak ends at midnight, 2 can wait until tomorrow')
+  })
+  it('the band reads it from the rows', () => {
+    const row = { id: 'a', label: 'Snaps', href: '/s', actionLabel: 'Share a snap', count: 2, whoseMove: 'you' as const, waitingOn: [] }
+    const { container } = render(<StreakBand result={{ rows: [{ ...row, openTomorrow: true }], safe: 0, total: 1 }} />)
+    expect(container.textContent).toContain('1 streak to keep today or tomorrow')
+    expect(container.textContent).not.toContain('midnight')
   })
 })
